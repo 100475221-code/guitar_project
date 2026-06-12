@@ -1,1 +1,480 @@
-Hello
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Guitar Interval Trainer</title>
+<style>
+  :root {
+    --bg: #1a1a1a;
+    --fret-wood: #3a2a1a;
+    --fret-wire: #c0c0c0;
+    --string: #d4af37;
+    --note-root: #e74c3c;
+    --note-target: #3498db;
+    --text: #eee;
+    --accent: #2ecc71;
+    --panel: #242424;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    margin: 0;
+    padding: 16px;
+  }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; text-align: center; }
+  .panel {
+    background: var(--panel);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .mode-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    justify-content: center;
+  }
+  .mode-tabs button {
+    background: #333;
+    color: var(--text);
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+  }
+  .mode-tabs button.active {
+    background: var(--accent);
+    color: #111;
+    font-weight: bold;
+  }
+  #fretboard-wrap {
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+  svg { display: block; margin: 0 auto; }
+  .fret-label {
+    fill: #999;
+    font-size: 11px;
+    text-anchor: middle;
+  }
+  .string-label {
+    fill: #999;
+    font-size: 11px;
+  }
+  .note-dot {
+    cursor: pointer;
+    stroke: #000;
+    stroke-width: 1;
+  }
+  .note-dot.root { fill: var(--note-root); }
+  .note-dot.target { fill: var(--note-target); }
+  .note-dot.hidden { fill: transparent; stroke: transparent; }
+  .note-dot.candidate {
+    fill: #555;
+    opacity: 0.35;
+  }
+  .note-dot.candidate:hover {
+    opacity: 0.7;
+  }
+  #controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+    margin-top: 12px;
+  }
+  button.action {
+    background: var(--accent);
+    color: #111;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  button.action.secondary {
+    background: #555;
+    color: var(--text);
+  }
+  #interval-options {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  #interval-options button {
+    background: #333;
+    color: var(--text);
+    border: 1px solid #555;
+    padding: 10px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  #interval-options button:hover { background: #444; }
+  #interval-options button.correct { background: var(--accent); color: #111; }
+  #interval-options button.incorrect { background: var(--note-root); color: #fff; }
+  #feedback {
+    text-align: center;
+    min-height: 1.4em;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+  #score {
+    text-align: center;
+    color: #999;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+  }
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    font-size: 0.8rem;
+    color: #aaa;
+    margin-top: 8px;
+  }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  #settings {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: #ccc;
+  }
+  #settings select {
+    background: #333;
+    color: var(--text);
+    border: 1px solid #555;
+    border-radius: 6px;
+    padding: 4px 6px;
+    margin-left: 4px;
+  }
+</style>
+</head>
+<body>
+
+<h1>🎸 Interval Trainer</h1>
+
+<div class="panel">
+  <div class="mode-tabs">
+    <button id="tab-visual" class="active">Visual Mode</button>
+    <button id="tab-ear">Ear Training</button>
+  </div>
+  <div id="score">Score: 0 / 0</div>
+
+  <div id="fretboard-wrap"></div>
+
+  <div class="legend">
+    <span><span class="swatch" style="background:var(--note-root)"></span> Root</span>
+    <span><span class="swatch" style="background:var(--note-target)"></span> Target</span>
+  </div>
+
+  <div id="settings">
+    <label>Difficulty:
+      <select id="difficulty-select">
+        <option value="easy">Easy (0-5)</option>
+        <option value="medium" selected>Medium (0-8)</option>
+        <option value="hard">Hard (0-12)</option>
+      </select>
+    </label>
+    <label>Direction:
+      <select id="direction-select">
+        <option value="either" selected>Either</option>
+        <option value="ascending">Ascending</option>
+        <option value="descending">Descending</option>
+      </select>
+    </label>
+  </div>
+
+  <div id="controls">
+    <button class="action" id="play-btn">▶ Play Notes</button>
+    <button class="action secondary" id="new-btn">New Question</button>
+  </div>
+
+  <div id="interval-options"></div>
+  <div id="feedback"></div>
+</div>
+
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+// Standard tuning, low E to high E (string index 0 = low E, top of diagram)
+const TUNING_MIDI = [64, 59, 55, 50, 45, 40]; // display order: e B G D A E (left-handed, low E on bottom)
+const NUM_FRETS = 12;
+
+const INTERVALS = [
+  {semitones: 0, name: 'Unison', short: 'P1'},
+  {semitones: 1, name: 'Minor 2nd', short: 'm2'},
+  {semitones: 2, name: 'Major 2nd', short: 'M2'},
+  {semitones: 3, name: 'Minor 3rd', short: 'm3'},
+  {semitones: 4, name: 'Major 3rd', short: 'M3'},
+  {semitones: 5, name: 'Perfect 4th', short: 'P4'},
+  {semitones: 6, name: 'Tritone', short: 'TT'},
+  {semitones: 7, name: 'Perfect 5th', short: 'P5'},
+  {semitones: 8, name: 'Minor 6th', short: 'm6'},
+  {semitones: 9, name: 'Major 6th', short: 'M6'},
+  {semitones: 10, name: 'Minor 7th', short: 'm7'},
+  {semitones: 11, name: 'Major 7th', short: 'M7'},
+  {semitones: 12, name: 'Octave', short: 'P8'}
+];
+
+let mode = 'visual'; // 'visual' or 'ear'
+let difficulty = 'medium'; // 'easy', 'medium', 'hard' -> max fret range
+let direction = 'either'; // 'ascending', 'descending', 'either'
+let current = null; // {root: {string, fret, midi}, target: {string, fret, midi}, interval}
+let score = { correct: 0, total: 0 };
+let audioCtx = null;
+
+const DIFFICULTY_FRETS = { easy: 5, medium: 8, hard: 12 };
+
+function midiToFreq(midi) {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playNote(midi, startTime, duration) {
+  const ctx = getAudioCtx();
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.value = midiToFreq(midi);
+  gain.gain.setValueAtTime(0, startTime);
+  gain.gain.linearRampToValueAtTime(0.25, startTime + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(startTime);
+  osc.stop(startTime + duration + 0.05);
+}
+
+function playInterval() {
+  if (!current) return;
+  const ctx = getAudioCtx();
+  const now = ctx.currentTime;
+  const first = current.sign >= 0 ? current.root : current.target;
+  const second = current.sign >= 0 ? current.target : current.root;
+  playNote(first.midi, now, 0.9);
+  playNote(second.midi, now + 1.0, 0.9);
+}
+
+// --- Fretboard rendering ---
+const SVG_W = 760, SVG_H = 220;
+const MARGIN_L = 40, MARGIN_R = 20, MARGIN_T = 20, MARGIN_B = 30;
+const boardW = SVG_W - MARGIN_L - MARGIN_R;
+const boardH = SVG_H - MARGIN_T - MARGIN_B;
+
+function fretX(fret) {
+  // fret 0 = nut. Use simple linear spacing for clarity (not real scale)
+  return MARGIN_L + (fret / NUM_FRETS) * boardW;
+}
+function stringY(stringIdx) {
+  return MARGIN_T + (stringIdx / 5) * boardH;
+}
+
+function buildFretboardSVG(showLabels, hideTarget) {
+  let svg = `<svg viewBox="0 0 ${SVG_W} ${SVG_H}" width="${SVG_W}" height="${SVG_H}">`;
+
+  // fret wires
+  for (let f = 0; f <= NUM_FRETS; f++) {
+    const x = fretX(f);
+    svg += `<line x1="${x}" y1="${MARGIN_T}" x2="${x}" y2="${MARGIN_T+boardH}" stroke="var(--fret-wire)" stroke-width="${f===0?4:1.5}" />`;
+    if (f > 0) {
+      svg += `<text class="fret-label" x="${(fretX(f-1)+fretX(f))/2}" y="${SVG_H-8}">${f}</text>`;
+    }
+  }
+  // fret markers (dots) at standard positions
+  [3,5,7,9].forEach(f => {
+    const cx = (fretX(f-1)+fretX(f))/2;
+    svg += `<circle cx="${cx}" cy="${MARGIN_T+boardH+ -boardH-12}" r="0" />`; // noop placeholder
+  });
+  [3,5,7,9].forEach(f => {
+    const cx = (fretX(f-1)+fretX(f))/2;
+    svg += `<circle cx="${cx}" cy="${MARGIN_T+boardH/2}" r="3" fill="#555" opacity="0.5"/>`;
+  });
+  svg += `<circle cx="${(fretX(11)+fretX(12))/2 - 8}" cy="${MARGIN_T+boardH/2-10}" r="3" fill="#555" opacity="0.5"/>`;
+  svg += `<circle cx="${(fretX(11)+fretX(12))/2 + 8}" cy="${MARGIN_T+boardH/2+10}" r="3" fill="#555" opacity="0.5"/>`;
+
+  // strings (left-handed: low E on bottom, high e on top)
+  const stringNames = ['e','B','G','D','A','E'];
+  for (let s = 0; s < 6; s++) {
+    const y = stringY(s);
+    svg += `<line x1="${MARGIN_L}" y1="${y}" x2="${SVG_W-MARGIN_R}" y2="${y}" stroke="var(--string)" stroke-width="${1 + s*0.4}" opacity="0.6" />`;
+    svg += `<text class="string-label" x="12" y="${y+4}">${stringNames[s]}</text>`;
+  }
+
+  // clickable candidate notes + root/target markers
+  for (let s = 0; s < 6; s++) {
+    for (let f = 0; f <= NUM_FRETS; f++) {
+      const x = fretX(f);
+      const y = stringY(s);
+      const midi = TUNING_MIDI[s] + f;
+      let cls = 'note-dot candidate';
+      let label = '';
+      if (current) {
+        if (current.root.string === s && current.root.fret === f) {
+          cls = 'note-dot root';
+          label = NOTE_NAMES[midi % 12];
+        } else if (current.target.string === s && current.target.fret === f) {
+          if (hideTarget) {
+            cls = 'note-dot hidden';
+          } else {
+            cls = 'note-dot target';
+            label = NOTE_NAMES[midi % 12];
+          }
+        }
+      }
+      svg += `<circle class="${cls}" data-string="${s}" data-fret="${f}" cx="${x}" cy="${y}" r="9" />`;
+      if (label && showLabels) {
+        svg += `<text x="${x}" y="${y+3.5}" font-size="9" text-anchor="middle" fill="#fff" pointer-events="none">${label}</text>`;
+      }
+    }
+  }
+
+  svg += `</svg>`;
+  return svg;
+}
+
+function renderFretboard() {
+  const wrap = document.getElementById('fretboard-wrap');
+  const hideTarget = (mode === 'ear');
+  wrap.innerHTML = buildFretboardSVG(true, hideTarget);
+}
+
+// --- Question generation ---
+function randInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+function newQuestion() {
+  const maxFret = DIFFICULTY_FRETS[difficulty];
+
+  // pick root
+  const rootString = randInt(0, 5);
+  const rootFret = randInt(0, maxFret);
+  const rootMidi = TUNING_MIDI[rootString] + rootFret;
+
+  // pick a target interval (skip unison for variety, but keep it as an option)
+  let intervalIdx = randInt(0, INTERVALS.length - 1);
+  let interval = INTERVALS[intervalIdx];
+
+  // determine sign based on direction setting
+  let sign;
+  if (direction === 'ascending') sign = 1;
+  else if (direction === 'descending') sign = -1;
+  else sign = (Math.random() < 0.5) ? 1 : -1;
+
+  if (interval.semitones === 0) sign = 1; // unison has no direction
+
+  // find valid (string, fret) for target within [0, maxFret]
+  let candidates = [];
+  for (let s = 0; s < 6; s++) {
+    const fret = (rootMidi + sign * interval.semitones) - TUNING_MIDI[s];
+    if (fret >= 0 && fret <= maxFret) {
+      candidates.push({string: s, fret: fret, midi: TUNING_MIDI[s] + fret});
+    }
+  }
+  if (candidates.length === 0) {
+    // retry with a different interval/direction
+    return newQuestion();
+  }
+  const target = candidates[randInt(0, candidates.length - 1)];
+
+  current = {
+    root: {string: rootString, fret: rootFret, midi: rootMidi},
+    target: target,
+    interval: interval,
+    sign: sign
+  };
+
+  renderFretboard();
+  renderOptions();
+  document.getElementById('feedback').textContent = '';
+  document.getElementById('feedback').style.color = 'var(--text)';
+}
+
+function renderOptions() {
+  const opts = document.getElementById('interval-options');
+  opts.innerHTML = '';
+  // shuffle a copy of intervals
+  const shuffled = [...INTERVALS].sort(() => Math.random() - 0.5);
+  // ensure correct answer included (it always is, since INTERVALS is full list)
+  shuffled.forEach(iv => {
+    const btn = document.createElement('button');
+    btn.textContent = `${iv.short} – ${iv.name}`;
+    btn.dataset.semitones = iv.semitones;
+    btn.addEventListener('click', () => checkAnswer(iv, btn));
+    opts.appendChild(btn);
+  });
+}
+
+function checkAnswer(chosen, btnEl) {
+  const correct = chosen.semitones === current.interval.semitones;
+  score.total++;
+  if (correct) score.correct++;
+  document.getElementById('score').textContent = `Score: ${score.correct} / ${score.total}`;
+
+  const fb = document.getElementById('feedback');
+  if (correct) {
+    fb.textContent = `✅ Correct! ${current.interval.short} – ${current.interval.name}`;
+    fb.style.color = 'var(--accent)';
+    btnEl.classList.add('correct');
+  } else {
+    fb.textContent = `❌ Not quite. It was ${current.interval.short} – ${current.interval.name}`;
+    fb.style.color = 'var(--note-root)';
+    btnEl.classList.add('incorrect');
+    // highlight the correct one too
+    document.querySelectorAll('#interval-options button').forEach(b => {
+      if (parseInt(b.dataset.semitones) === current.interval.semitones) b.classList.add('correct');
+    });
+  }
+  // disable further clicks
+  document.querySelectorAll('#interval-options button').forEach(b => b.disabled = true);
+
+  // reveal target on fretboard if in ear mode
+  if (mode === 'ear') {
+    renderFretboard.call(null);
+    // force show target
+    const wrap = document.getElementById('fretboard-wrap');
+    wrap.innerHTML = buildFretboardSVG(true, false);
+  }
+}
+
+// --- Mode switching ---
+document.getElementById('tab-visual').addEventListener('click', () => setMode('visual'));
+document.getElementById('tab-ear').addEventListener('click', () => setMode('ear'));
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('tab-visual').classList.toggle('active', m === 'visual');
+  document.getElementById('tab-ear').classList.toggle('active', m === 'ear');
+  document.getElementById('play-btn').style.display = (m === 'ear') ? 'inline-block' : 'none';
+  newQuestion();
+}
+
+document.getElementById('play-btn').addEventListener('click', playInterval);
+document.getElementById('new-btn').addEventListener('click', newQuestion);
+document.getElementById('difficulty-select').addEventListener('change', (e) => {
+  difficulty = e.target.value;
+  newQuestion();
+});
+document.getElementById('direction-select').addEventListener('change', (e) => {
+  direction = e.target.value;
+  newQuestion();
+});
+
+// init
+setMode('visual');
+</script>
+
+</body>
+</html>
