@@ -198,6 +198,7 @@
   <div id="controls">
     <button class="action" id="play-btn">▶ Play Notes</button>
     <button class="action secondary" id="new-btn">New Question</button>
+    <button class="action secondary" id="export-btn">Export Scores</button>
   </div>
 
   <div id="interval-options"></div>
@@ -427,8 +428,19 @@ function saveResult(intervalName, correct) {
     data.sessions.push(session);
   }
   
+  
   session.results.push({ interval: intervalName, correct: correct });
   localStorage.setItem('interval-scores', JSON.stringify(data));
+}
+function exportScores() {
+  const data = localStorage.getItem('interval-scores') || '{"sessions":[]}';
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'scores.json';
+  a.click();
+  URL.revokeObjectURL(url);
 }
 function checkAnswer(chosen, btnEl) {
   const correct = chosen.semitones === current.interval.semitones;
@@ -477,6 +489,7 @@ function setMode(m) {
 
 document.getElementById('play-btn').addEventListener('click', playInterval);
 document.getElementById('new-btn').addEventListener('click', newQuestion);
+document.getElementById('export-btn').addEventListener('click', exportScores);
 document.getElementById('difficulty-select').addEventListener('change', (e) => {
   difficulty = e.target.value;
   newQuestion();
