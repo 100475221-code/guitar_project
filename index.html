@@ -198,6 +198,7 @@
   <div id="controls">
     <button class="action" id="play-btn">▶ Play Notes</button>
     <button class="action secondary" id="new-btn">New Question</button>
+    <button class="action secondary" id="export-btn">Export Scores</button>
   </div>
 
   <div id="interval-options"></div>
@@ -416,12 +417,37 @@ function renderOptions() {
     opts.appendChild(btn);
   });
 }
-
+function saveResult(intervalName, correct) {
+  const today = new Date().toISOString().split('T')[0]; // "2026-06-14"
+  let data = JSON.parse(localStorage.getItem('interval-scores') || '{"sessions":[]}');
+  
+  // find today's session or create it
+  let session = data.sessions.find(s => s.date === today);
+  if (!session) {
+    session = { date: today, results: [] };
+    data.sessions.push(session);
+  }
+  
+  
+  session.results.push({ interval: intervalName, correct: correct });
+  localStorage.setItem('interval-scores', JSON.stringify(data));
+}
+function exportScores() {
+  const data = localStorage.getItem('interval-scores') || '{"sessions":[]}';
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'scores.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
 function checkAnswer(chosen, btnEl) {
   const correct = chosen.semitones === current.interval.semitones;
   score.total++;
   if (correct) score.correct++;
-  document.getElementById('score').textContent = `Score: ${score.correct} / ${score.total}`;
+    document.getElementById('score').textContent = `Score: ${score.correct} / ${score.total}`;
+    saveResult(current.interval.name, correct);
 
   const fb = document.getElementById('feedback');
   if (correct) {
@@ -463,6 +489,7 @@ function setMode(m) {
 
 document.getElementById('play-btn').addEventListener('click', playInterval);
 document.getElementById('new-btn').addEventListener('click', newQuestion);
+document.getElementById('export-btn').addEventListener('click', exportScores);
 document.getElementById('difficulty-select').addEventListener('change', (e) => {
   difficulty = e.target.value;
   newQuestion();
