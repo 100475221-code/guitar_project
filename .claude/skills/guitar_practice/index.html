@@ -416,7 +416,20 @@ function renderOptions() {
     opts.appendChild(btn);
   });
 }
-
+function saveResult(intervalName, correct) {
+  const today = new Date().toISOString().split('T')[0]; // "2026-06-14"
+  let data = JSON.parse(localStorage.getItem('interval-scores') || '{"sessions":[]}');
+  
+  // find today's session or create it
+  let session = data.sessions.find(s => s.date === today);
+  if (!session) {
+    session = { date: today, results: [] };
+    data.sessions.push(session);
+  }
+  
+  session.results.push({ interval: intervalName, correct: correct });
+  localStorage.setItem('interval-scores', JSON.stringify(data));
+}
 function checkAnswer(chosen, btnEl) {
   const correct = chosen.semitones === current.interval.semitones;
   score.total++;
