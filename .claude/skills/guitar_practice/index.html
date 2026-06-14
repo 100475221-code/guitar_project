@@ -421,7 +421,8 @@ function checkAnswer(chosen, btnEl) {
   const correct = chosen.semitones === current.interval.semitones;
   score.total++;
   if (correct) score.correct++;
-  document.getElementById('score').textContent = `Score: ${score.correct} / ${score.total}`;
+    document.getElementById('score').textContent = `Score: ${score.correct} / ${score.total}`;
+    saveResult(current.interval.name, correct);
 
   const fb = document.getElementById('feedback');
   if (correct) {
